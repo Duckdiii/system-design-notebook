@@ -6,10 +6,22 @@
 
 ## 3.1. Latency vs Response Time vs Throughput & Điểm bão hòa
 
-- **Latency (Độ trễ):** Thời gian một request phải chờ để được phục vụ hoặc thời gian xử lý thuần túy bên trong hệ thống (không tính đường truyền khứ hồi của client, tùy ngữ cảnh).
-- **Response Time (Thời gian phản hồi):** Tổng thời gian người dùng thực sự phải đợi từ lúc gửi request đến lúc nhận đủ byte cuối cùng:
-  $$\text{Response Time} = \text{Network RTT} + \text{Queueing Time} + \text{Service Processing Time}$$
+- **Latency (độ trễ)** là thời gian trôi qua giữa hai mốc của phép đo. Có thể đo một chặng, như từ lúc client gửi request đến lúc server nhận được request, hoặc đo đầu cuối, từ lúc client gửi request đến lúc nhận đủ response.
+- **Response time (thời gian phản hồi)** trong bài này được đo ở client, từ lúc gửi request đến lúc nhận byte cuối cùng của response. Khi đo latency với cùng hai mốc đó, hai thuật ngữ chỉ cùng một khoảng thời gian.
 - **Throughput (Thông lượng):** Lượng công việc hệ thống hoàn thành trong 1 đơn vị thời gian: **QPS** (*Queries Per Second*), **RPS** (*Requests Per Second*), hoặc **MB/s**.
+
+**Ví dụ.** App gửi request lấy danh sách trò chơi. Giả sử request đi qua các bước sau.
+
+| Khoảng thời gian đo | Thời lượng |
+| --- | ---: |
+| Client gửi request → server nhận được request | 40 ms |
+| Server nhận request → bắt đầu xử lý (chờ trong hàng đợi) | 60 ms |
+| Server bắt đầu xử lý → có response để gửi | 100 ms |
+| Server bắt đầu gửi response → client nhận byte cuối cùng | 40 ms |
+
+**Latency mạng chiều đi là 40 ms.** Ở mốc này server vừa nhận request và app vẫn đang chờ. **Response time là 240 ms** (`40 + 60 + 100 + 40`), cũng là **latency đầu cuối** của request.
+
+Khi đọc dashboard, hãy xem chỉ số bắt đầu và kết thúc ở đâu. Ví dụ, nếu cả hai chỉ số bắt đầu lúc client gửi request, `latency` dừng ở byte đầu tiên và `response time` dừng ở byte cuối cùng, thì chênh lệch là thời gian từ lúc client nhận byte đầu tiên đến lúc nhận byte cuối cùng.
 
 **Mối quan hệ sống còn khi tăng tải (Little's Law & Điểm bão hòa):**
 - Khi số người dùng đồng thời (concurrency) còn thấp: tăng tải → **Throughput tăng đều** và **Latency giữ ổn định**.
