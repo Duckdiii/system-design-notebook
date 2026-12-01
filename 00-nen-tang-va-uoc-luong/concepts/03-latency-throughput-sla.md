@@ -31,7 +31,11 @@ Khi đọc dashboard, hãy xem chỉ số bắt đầu và kết thúc ở đâu
 
 ## 3.2. Tại sao phải nhìn Percentile (`p50`, `p95`, `p99`) thay vì Trung bình (`avg`)?
 
-Độ trễ web **không phân bố đối xứng hình chuông** mà có **đuôi dài lệch phải (Right-skewed / Long-tail Distribution)**: đa số request rất nhanh, nhưng một tỷ lệ nhỏ cực kỳ chậm.
+Độ trễ web thường có **phân phối lệch phải với đuôi dài** (*right-skewed distribution with a long tail*). Phần lớn request hoàn tất nhanh, còn một số ít mất nhiều thời gian hơn.
+
+![Trong 100 request minh họa, 95 mất 10 ms và 4 mất 40 ms ở phía trái, còn 1 mất 2.000 ms nằm xa về phía phải.](../images/latency-right-skew.png)
+
+Biểu đồ dùng dữ liệu giả định của 100 lần gọi API lấy danh sách trò chơi. Trục ngang là thời gian app chờ nhận đủ phản hồi, trục dọc là số request. Có **99 request hoàn tất trong 40 ms**, tập trung sát bên trái. Request mất **2.000 ms** nằm xa về bên phải. Chữ “dài” chỉ khoảng cách trên trục thời gian, nên ngay cả một request rất chậm cũng có thể làm đuôi kéo ra xa.
 
 - **`p50` (Median):** 50% số request nhanh hơn giá trị này — đại diện cho trải nghiệm "thông thường".
 - **`p95`:** 95% số request nhanh hơn mốc này (5% chậm nhất nằm phía trên).
