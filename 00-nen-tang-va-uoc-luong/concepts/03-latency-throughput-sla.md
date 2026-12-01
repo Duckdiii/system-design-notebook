@@ -82,7 +82,9 @@ Khi ngân sách gần cạn hoặc đã vượt, đội có thể ưu tiên xử
 
 ### 3.3.3. Cách đọc bảng Availability “số 9”
 
-Bảng dưới dùng **availability theo thời gian**, tức tỷ lệ thời gian dịch vụ hoạt động trong kỳ. **99,9%** có ba chữ số 9 nên được gọi là **“ba số 9”**. Với kỳ 30 ngày, phép tính là `30 × 24 × 60 × (1 − 0,999) = 43,2 phút`, tức **43 phút 12 giây downtime** cho mức 99,9%.
+**Availability (tính sẵn sàng)** cho biết người dùng có sử dụng được dịch vụ khi cần hay không. Ví dụ, nếu học sinh mở được danh sách trò chơi thì tính năng đó đang sẵn sàng. Nếu API bị sự cố và danh sách không tải được, tính năng đó không sẵn sàng dù app vẫn mở được.
+
+Bảng dưới đo **availability theo thời gian**. Giả sử theo dõi tính năng trong **100 phút**. Học sinh có thể tải danh sách trong **99 phút**, còn **1 phút** tính năng bị gián đoạn. Availability trong kỳ là `99 / 100 = 99%`. Phút gián đoạn đó được gọi là **downtime**.
 
 | Mục tiêu availability | Downtime / năm (365 ngày) | Downtime / kỳ 30 ngày | Downtime / ngày |
 | --- | ---: | ---: | ---: |
@@ -92,7 +94,15 @@ Bảng dưới dùng **availability theo thời gian**, tức tỷ lệ thời g
 | **99,99% (4 số 9)** | 52,56 phút | 4,32 phút | 8,64 giây |
 | **99,999% (5 số 9)** | ≈ 5,26 phút | 25,92 giây | 0,864 giây |
 
-Đọc theo cột của kỳ đang đánh giá. Nếu SLO là **99,9% trong 30 ngày**, tổng downtime tối đa trong cả kỳ là **43,2 phút**. Nếu nâng lên **99,99%**, mức đó giảm còn **4,32 phút**, tức giảm **10 lần**. Cột theo ngày áp dụng khi kỳ đo là một ngày.
+Giả sử SLO của tính năng là **99,9% trong 30 ngày**. Cách đọc bảng như sau.
+
+1. **Chọn dòng theo mục tiêu.** Tìm dòng **99,9%**. Con số này có ba chữ số 9 nên gọi là **“ba số 9”**.
+2. **Chọn cột theo kỳ đo.** Ở cột **“Downtime / kỳ 30 ngày”**, ô giao với dòng 99,9% ghi **43,2 phút**, tức **43 phút 12 giây**. Đây là tổng downtime tối đa của cả kỳ.
+3. **Cộng các lần gián đoạn trong kỳ.** Nếu tính năng ngừng **15 phút** vào tuần đầu và **20 phút** vào tuần sau, tổng là **35 phút**, nên vẫn đạt SLO. Nếu có thêm một lần ngừng **10 phút**, tổng lên **45 phút** và kỳ đó hụt SLO.
+
+**43,2 phút từ đâu ra?** Nếu tính năng phải hoạt động **99,9%** thời gian thì phần có thể gián đoạn là **0,1%**. Một kỳ 30 ngày có `30 × 24 × 60 = 43.200 phút`. Lấy `43.200 × 0,1%` được **43,2 phút**. Đây là ngân sách lỗi của SLO này, tính bằng phút gián đoạn.
+
+Nếu nâng mục tiêu lên **99,99%** (“bốn số 9”), ngân sách trong 30 ngày giảm còn **4,32 phút**, tức chỉ bằng một phần mười. Cùng một sự cố **5 phút**, nếu đó là lần gián đoạn duy nhất trong kỳ, thì vẫn đạt mục tiêu **99,9%** nhưng hụt mục tiêu **99,99%**.
 
 Hai mục tiêu cùng ghi **99,9%** có thể dùng hai đơn vị khác nhau. Khi đo theo **request**, ví dụ ở trên cho phép 10 request thất bại trên 10.000 request. Khi đo theo **thời gian**, bảng cho phép 43,2 phút downtime trong 30 ngày. Số request lỗi trong một phút còn phụ thuộc vào lượng truy cập và số người bị ảnh hưởng vào phút đó. [Google SRE – Measuring Reliability](https://sre.google/resources/practices-and-processes/measuring-reliability/)
 
