@@ -100,7 +100,15 @@ Giả sử SLO của tính năng là **99,9% trong 30 ngày**. Cách đọc bả
 2. **Chọn cột theo kỳ đo.** Ở cột **“Downtime / kỳ 30 ngày”**, ô giao với dòng 99,9% ghi **43,2 phút**, tức **43 phút 12 giây**. Đây là tổng downtime tối đa của cả kỳ.
 3. **Cộng các lần gián đoạn trong kỳ.** Nếu tính năng ngừng **15 phút** vào tuần đầu và **20 phút** vào tuần sau, tổng là **35 phút**, nên vẫn đạt SLO. Nếu có thêm một lần ngừng **10 phút**, tổng lên **45 phút** và kỳ đó hụt SLO.
 
-**43,2 phút từ đâu ra?** Nếu tính năng phải hoạt động **99,9%** thời gian thì phần có thể gián đoạn là **0,1%**. Một kỳ 30 ngày có `30 × 24 × 60 = 43.200 phút`. Lấy `43.200 × 0,1%` được **43,2 phút**. Đây là ngân sách lỗi của SLO này, tính bằng phút gián đoạn.
+**Công thức tổng quát khi đo theo thời gian**
+
+`Downtime = Tổng thời gian của kỳ đo × (1 − Availability)`
+
+- Đổi **availability** từ phần trăm sang số thập phân trước khi trừ. Chẳng hạn, `99,9% = 0,999`, nên phần thời gian gián đoạn là `1 − 0,999 = 0,001 = 0,1%`.
+- Chọn đơn vị cho **tổng thời gian của kỳ đo**. Nếu nhập theo phút thì downtime trả về theo phút. Nếu nhập theo giây thì kết quả theo giây.
+- Nếu dùng **availability mục tiêu**, kết quả là **downtime tối đa được phép** trong kỳ. Nếu dùng **availability thực tế**, kết quả là **downtime thực tế** và có thể xấp xỉ nếu tỷ lệ đã được làm tròn.
+
+Ví dụ, với mục tiêu **99,9% trong 30 ngày**, kỳ đo có `30 × 24 × 60 = 43.200 phút`. Downtime tối đa là `43.200 × (1 − 0,999) = 43,2 phút`, tức **43 phút 12 giây**. Đây là ngân sách lỗi của SLO này, tính bằng thời gian gián đoạn.
 
 Nếu nâng mục tiêu lên **99,99%** (“bốn số 9”), ngân sách trong 30 ngày giảm còn **4,32 phút**, tức chỉ bằng một phần mười. Cùng một sự cố **5 phút**, nếu đó là lần gián đoạn duy nhất trong kỳ, thì vẫn đạt mục tiêu **99,9%** nhưng hụt mục tiêu **99,99%**.
 
