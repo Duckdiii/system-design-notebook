@@ -52,25 +52,53 @@ Biểu đồ dùng dữ liệu giả định của 100 lần gọi API lấy dan
 
 ## 3.3. SLI, SLO, SLA, Error Budget & Bảng "Số 9"
 
-- **SLI (Service Level Indicator):** Chỉ số kỹ thuật đo được thực tế (ví dụ: *Tỷ lệ HTTP 2xx trong 30 ngày là `99.94%`*, *`p99` API `/products` là `180ms`*).
-- **SLO (Service Level Objective):** Ngưỡng mục tiêu **nội bộ** đội kỹ thuật tự cam kết (ví dụ: `uptime >= 99.9%` và `p99 < 250ms` mỗi tháng).
-  - **Error Budget (Ngân sách lỗi):** Phần dư `100% - SLO`. Với `SLO = 99.9%` trong 30 ngày, bạn có `43.8 phút` downtime cho phép. Nếu cả tháng mới mất `5 phút`, team còn dư `38.8 phút` Error Budget để mạnh dạn deploy tính năng mới; nếu đã cháy hết Error Budget → **tạm dừng ra tính năng mới**, tập trung vá lỗi & tăng độ ổn định!
-- **SLA (Service Level Agreement):** Hợp đồng **pháp lý / thương mại** ký với khách hàng (vi phạm phải đền tiền/hoàn cước). **SLO luôn phải đặt khắt khe hơn SLA** (ví dụ SLA `99.9%` thì SLO nội bộ đặt `99.95%`) để có vùng đệm cảnh báo trước khi vi phạm hợp đồng.
+### 3.3.1. SLI, SLO và SLA qua cùng một API
 
-**Bảng quy đổi Availability "Số 9" (thuộc lòng khi làm Bước 1 phỏng vấn):**
+Tiếp tục ví dụ app tải danh sách trò chơi. Trong một kỳ 30 ngày, app ghi nhận **10.000 request** thuộc phạm vi đo. Trong đó, **9.994 request** nhận phản hồi thành công và **6 request** gặp lỗi hoặc hết thời gian chờ.
 
-| Availability | Downtime / Năm | Downtime / Tháng (30d) | Downtime / Ngày | Mức độ hệ thống |
-| :--- | :--- | :--- | :--- | :--- |
-| **99% (2 số 9)** | 3.65 ngày | 7.31 giờ | 14.4 phút | Hệ thống nội bộ, MVP |
-| **99.9% (3 số 9)** | 8.77 giờ | 43.8 phút | 1.44 phút | Web app / e-commerce tiêu chuẩn |
-| **99.95%** | 4.38 giờ | 21.9 phút | 43.2 giây | Dịch vụ B2B quan trọng |
-| **99.99% (4 số 9)** | 52.6 phút | 4.38 phút | 8.64 giây | Hệ thống thanh toán, nền tảng lớn |
-| **99.999% (5 số 9)** | 5.26 phút | 26.3 giây | 0.86 giây | Viễn thông, hạ tầng lõi ngân hàng |
+| Thuật ngữ | Câu hỏi cần trả lời | Ví dụ với API danh sách trò chơi |
+| --- | --- | --- |
+| **SLI** (*Service Level Indicator*) | Mình đo điều gì, và kết quả là bao nhiêu? | Đo tỷ lệ request thành công ở phía app. Trong kỳ này, SLI đo được là `9.994 / 10.000 = 99,94%`. |
+| **SLO** (*Service Level Objective*) | Đội kỹ thuật đặt mục tiêu bao nhiêu cho chỉ số đó? | Ít nhất **99,9%** request thành công trong kỳ 30 ngày. Kết quả **99,94%** đạt mục tiêu. |
+| **SLA** (*Service Level Agreement*) | Mình đã thỏa thuận gì với khách hàng và xử lý thế nào nếu hụt mức cam kết? | Giả sử thỏa thuận cam kết ít nhất **99,5%** request thành công với cùng cách đo và kỳ đánh giá. Nếu thấp hơn mức đó, khách hàng có thể được giảm phí theo điều khoản. |
 
-**Công thức tính Availability tổng của hệ thống nhiều thành phần:**
-- **Phụ thuộc nối tiếp** (Web App **VÀ** Database cùng phải sống):
+Giả sử kỳ sau đo được **99,8%**. Đội kỹ thuật đã hụt SLO **99,9%**, nhưng vẫn đạt mức cam kết **99,5%** trong SLA. Trong ví dụ này, đặt SLO cao hơn SLA giúp đội có thời gian xử lý vấn đề trước khi chạm ngưỡng cam kết với khách hàng. [Google SRE Workbook – Implementing SLOs](https://sre.google/workbook/implementing-slos/)
+
+Đội cũng có thể đặt SLO riêng cho tốc độ, chẳng hạn **ít nhất 95% request nhận phản hồi thành công trong 250 ms**, đo từ app. Một request thành công sau **500 ms** vẫn đạt tiêu chí thành công ở bảng trên nhưng hụt tiêu chí tốc độ. Mỗi SLO có ngân sách lỗi riêng theo tiêu chí của nó. [Google SRE Workbook – Example SLO Document](https://sre.google/workbook/slo-document/)
+
+### 3.3.2. Error Budget còn bao nhiêu?
+
+**Error Budget (ngân sách lỗi)** là số lần hoặc thời lượng dịch vụ có thể không đạt tiêu chí đo mà vẫn đạt SLO trong kỳ. Với SLO yêu cầu **99,9%** request thành công, tỷ lệ request được phép thất bại là `100% − 99,9% = 0,1%`.
+
+- API có **10.000 request**, nên ngân sách của kỳ là `10.000 × 0,1% = 10 request` thất bại.
+- Đã có **6 request** thất bại, tức đã dùng **60%** ngân sách. Với tổng số request của kỳ này, còn dư **4 request** so với ngưỡng.
+- Nếu có **đúng 10 request** thất bại trên cùng tổng số 10.000, ngân sách đã dùng hết và SLI vẫn vừa đạt **99,9%**. Từ **11 request** thất bại trở đi, SLI thấp hơn mục tiêu.
+
+Khi ngân sách gần cạn hoặc đã vượt, đội có thể ưu tiên xử lý nguyên nhân lỗi hoặc hoãn một bản phát hành có rủi ro, tùy chính sách đã thống nhất. [Google SRE Workbook – Example Error Budget Policy](https://sre.google/workbook/error-budget-policy/)
+
+### 3.3.3. Cách đọc bảng Availability “số 9”
+
+Bảng dưới dùng **availability theo thời gian**, tức tỷ lệ thời gian dịch vụ hoạt động trong kỳ. **99,9%** có ba chữ số 9 nên được gọi là **“ba số 9”**. Với kỳ 30 ngày, phép tính là `30 × 24 × 60 × (1 − 0,999) = 43,2 phút`, tức **43 phút 12 giây downtime** cho mức 99,9%.
+
+| Mục tiêu availability | Downtime / năm (365 ngày) | Downtime / kỳ 30 ngày | Downtime / ngày |
+| --- | ---: | ---: | ---: |
+| **99% (2 số 9)** | 3,65 ngày | 7,2 giờ | 14,4 phút |
+| **99,9% (3 số 9)** | 8,76 giờ | 43,2 phút | 1,44 phút |
+| **99,95%** | 4,38 giờ | 21,6 phút | 43,2 giây |
+| **99,99% (4 số 9)** | 52,56 phút | 4,32 phút | 8,64 giây |
+| **99,999% (5 số 9)** | ≈ 5,26 phút | 25,92 giây | 0,864 giây |
+
+Đọc theo cột của kỳ đang đánh giá. Nếu SLO là **99,9% trong 30 ngày**, tổng downtime tối đa trong cả kỳ là **43,2 phút**. Nếu nâng lên **99,99%**, mức đó giảm còn **4,32 phút**, tức giảm **10 lần**. Cột theo ngày áp dụng khi kỳ đo là một ngày.
+
+Hai mục tiêu cùng ghi **99,9%** có thể dùng hai đơn vị khác nhau. Khi đo theo **request**, ví dụ ở trên cho phép 10 request thất bại trên 10.000 request. Khi đo theo **thời gian**, bảng cho phép 43,2 phút downtime trong 30 ngày. Số request lỗi trong một phút còn phụ thuộc vào lượng truy cập và số người bị ảnh hưởng vào phút đó. [Google SRE – Measuring Reliability](https://sre.google/resources/practices-and-processes/measuring-reliability/)
+
+### 3.3.4. Availability của hệ thống nhiều thành phần
+
+Các phép tính dưới đây giả sử trạng thái hoạt động của các thành phần độc lập với nhau.
+
+- **Phụ thuộc nối tiếp.** Hệ thống chỉ hoạt động khi cả Web App và Database cùng hoạt động.
   $$A_{\text{total}} = A_{\text{app}} \times A_{\text{db}}$$
-  *(Ví dụ: App `99.9%` nối với 1 DB `99.9%` → tổng chỉ còn `0.999 × 0.999 = 99.8%` — tụt mất một bậc!)*
-- **Dự phòng song song** (Chạy 2 instance App độc lập, chỉ cần 1 cái sống):
+  Ví dụ, Web App và Database mỗi bên có availability **99,9%**. Availability tổng là `0,999 × 0,999 = 99,8001%`.
+- **Dự phòng song song.** Nếu một trong hai instance hoạt động là đủ phục vụ, hệ thống chỉ ngừng khi cả hai cùng ngừng.
   $$A_{\text{parallel}} = 1 - (1 - A)^2$$
-  *(Ví dụ: 2 máy `99.9%` chạy song song → xác suất cả 2 chết cùng lúc là `0.001 × 0.001 = 0.000001` → Availability vọt lên **`99.9999%`**!)*
+  Ví dụ, mỗi instance có availability **99,9%**. Xác suất cả hai cùng ngừng tại một thời điểm là `0,001 × 0,001 = 0,000001`, nên availability tổng là **99,9999%** theo giả định trên.
