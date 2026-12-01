@@ -68,7 +68,11 @@ Giả sử kỳ sau đo được **99,8%**. Đội kỹ thuật đã hụt SLO *
 
 ### 3.3.2. Error Budget còn bao nhiêu?
 
-**Error Budget (ngân sách lỗi)** là số lần hoặc thời lượng dịch vụ có thể không đạt tiêu chí đo mà vẫn đạt SLO trong kỳ. Với SLO yêu cầu **99,9%** request thành công, tỷ lệ request được phép thất bại là `100% − 99,9% = 0,1%`.
+**Error Budget (ngân sách lỗi)** là số lần hoặc thời lượng dịch vụ có thể không đạt tiêu chí đo mà vẫn đạt SLO trong kỳ.
+
+Chữ **“ngân sách”** ở đây chỉ **phần dư mà mục tiêu cho phép**, tính bằng số request lỗi trong ví dụ này. Trong **10.000 request**, SLO **99,9%** yêu cầu ít nhất **9.990 request thành công**. Chênh lệch `10.000 − 9.990 = 10` chính là ngân sách lỗi. Nói **“đã dùng 6”** nghĩa là đã xảy ra 6 lỗi. **“Còn 4”** nghĩa là còn có thể có thêm tối đa 4 lỗi mà vẫn đạt mục tiêu, với tổng số request của kỳ là 10.000.
+
+Tính theo tỷ lệ cũng cho cùng kết quả. Với SLO **99,9%** request thành công, tỷ lệ request được phép thất bại là `100% − 99,9% = 0,1%`.
 
 - API có **10.000 request**, nên ngân sách của kỳ là `10.000 × 0,1% = 10 request` thất bại.
 - Đã có **6 request** thất bại, tức đã dùng **60%** ngân sách. Với tổng số request của kỳ này, còn dư **4 request** so với ngưỡng.
