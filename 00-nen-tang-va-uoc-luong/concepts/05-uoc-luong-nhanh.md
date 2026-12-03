@@ -11,7 +11,18 @@ Trong System Design, không ai bắt bạn tính chính xác từng megabyte nh�
 - Dữ liệu 5 năm nặng `50 GB` (1 ổ SSD dư sức) hay `50 TB` / `5 PB` (bắt buộc Shard hoặc dùng Object Storage S3)?
 - Băng thông hết `10 Mbps` hay `10 Gbps` (cần CDN gấp)?
 
-**Quy tắc vàng khi nhẩm:** Luôn làm tròn các con số về lũy thừa của 10 để chia nhẩm trong đầu không cần máy tính (ví dụ dùng $100,000 = 10^5$ giây thay cho $86,400$ giây/ngày — sai số ~15% hoàn toàn chấp nhận được, chỉ cần nói rõ giả định làm tròn!).
+**Khi nào nên dùng số tròn?** Dùng số dễ nhẩm, chẳng hạn một lũy thừa của 10, khi chỉ cần biết quy mô và sai số chưa làm đổi quyết định. Ghi rõ số nào đã làm tròn. Khi kết quả sát ngưỡng đang dùng để ra quyết định, hãy tính lại với số chính xác hơn và kiểm tra các giả định đầu vào.
+
+Giả sử API tải danh sách trò chơi nhận **10 triệu request/ngày**, và tải cao điểm được ước tính bằng **5 lần** tải trung bình.
+
+| Cách tính | Tải trung bình | Tải cao điểm ước tính |
+| --- | ---: | ---: |
+| Nhẩm với **100.000 giây/ngày** | `10.000.000 ÷ 100.000 = 100 request/giây` | **500 request/giây** |
+| Tính với **86.400 giây/ngày** | `10.000.000 ÷ 86.400 ≈ 116 request/giây` | **Khoảng 580 request/giây** |
+
+Cả hai kết quả đều cho thấy tải cao điểm ở mức **vài trăm request/giây**. Nhưng nếu một cấu hình đã được đo là chịu được **550 request/giây** trong điều kiện tương đương, số nhẩm **500** nằm dưới ngưỡng còn số **580** nằm trên ngưỡng. Khi đó cách làm tròn có thể đổi quyết định về cấu hình.
+
+**580 request/giây vẫn là số ước lượng.** Dùng đúng số giây trong ngày làm phép tính chính xác hơn, còn kết quả vẫn dựa trên giả định cao điểm gấp **5 lần** trung bình. Để ra quyết định triển khai, dùng số liệu lưu lượng thực tế để kiểm tra giả định cao điểm, rồi kiểm thử tải để đo sức chịu tải của cấu hình.
 
 ---
 
