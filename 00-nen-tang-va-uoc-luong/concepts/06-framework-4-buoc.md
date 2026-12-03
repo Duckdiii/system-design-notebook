@@ -22,12 +22,33 @@ flowchart LR
 - **Hỏi làm rõ Non-Functional Requirements:** Quy mô DAU? Tỷ lệ Read:Write? Độ trễ `p99` kỳ vọng? Ưu tiên Strong Consistency (như thanh toán) hay Availability/Eventual Consistency (như News Feed)? Thời gian lưu trữ (retention)?
 - **Thực hiện Back-of-the-envelope Estimation:** Nhẩm nhanh QPS, Peak QPS, Storage 5 năm, Bandwidth để lấy căn cứ chọn công nghệ ở Bước 2 & 3.
 
+### Ví dụ app học tập — Chốt việc cần làm
+
+Đề bài là **thiết kế app để giáo viên giao trò chơi cho lớp, học sinh chơi và nộp bài, giáo viên xem kết quả**. Giả sử lớp học, tài khoản và trò chơi đã có sẵn.
+
+- **Chức năng chính.** Giáo viên chọn một trò có sẵn để giao cho lớp. Học sinh mở bài được giao, chơi rồi nộp. Giáo viên mở trang kết quả để xem ai đã nộp và điểm từng học sinh.
+- **Yêu cầu cần làm rõ.** Có bao nhiêu lớp chơi cùng lúc? Giáo viên cần thấy điểm ngay sau khi học sinh nộp hay có thể chờ vài giây? Kết quả cần lưu bao lâu? Trong ví dụ này, giả sử giáo viên cần thấy kết quả khi tải lại trang sau khi bài nộp đã được lưu.
+- **Ước lượng ban đầu.** Dùng lại mốc giả định **580 request/giây lúc cao điểm** từ [Bài 5](./05-uoc-luong-nhanh.md). Đây là tải API chung. Khi tính sức chịu tải của database, cần biết trong đó có bao nhiêu lượt ghi bài nộp và bao nhiêu lượt đọc kết quả.
+
 ## Bước 2: Đề xuất High-Level Design & Đạt đồng thuận (10–15 phút)
 **Mục tiêu:** Dựng được "khung xương" toàn bộ hệ thống chạy thông từ đầu đến cuối và thống nhất hướng đi với interviewer trước khi đào sâu.
 - **Định nghĩa API Contract chính:** Nêu ngắn gọn method, endpoint, input/output (vd `POST /api/v1/urls`, `GET /{shortCode}`).
 - **Vẽ sơ đồ kiến trúc tổng quan & luồng dữ liệu chính:** Client → DNS/CDN → Load Balancer → App Services → Cache / DB / Message Queue. Chạy thử bằng miệng 1 luồng ghi và 1 luồng đọc xuyên qua sơ đồ.
 - **Đề xuất Data Model / Schema sơ bộ:** Nêu tên các bảng chính, kiểu DB (RDBMS vs NoSQL vs Object Storage) và lý do sơ bộ.
 - **Check-in với interviewer:** *"Khung kiến trúc tổng thể như vậy ổn chưa ạ, em xin phép đi sâu vào phần X và Y nhé?"* — giúp tránh đi lệch hướng kỳ vọng của người hỏi!
+
+### Ví dụ app học tập — Đi qua luồng ghi và luồng đọc
+
+Kiến trúc ban đầu là **app → backend API → database quan hệ**. Bảng `assignments` liên kết lớp với trò chơi. Bảng `submissions` gắn kết quả với bài được giao, học sinh và lượt chơi.
+
+| Người dùng làm gì? | API ví dụ | Backend xử lý gì? |
+| --- | --- | --- |
+| Giáo viên giao một trò cho lớp | `POST /classes/{classId}/assignments` | Nhận mã trò chơi, lưu bài được giao và trả mã bài. |
+| Học sinh mở danh sách bài của lớp | `GET /classes/{classId}/assignments` | Đọc các bài được giao và thông tin trò chơi để học sinh chọn bài. |
+| Học sinh nộp bài sau khi chơi | `POST /assignments/{assignmentId}/submissions` | Nhận mã lượt chơi và câu trả lời, chấm điểm, lưu kết quả và trả điểm. |
+| Giáo viên xem cả lớp làm bài thế nào | `GET /assignments/{assignmentId}/results` | Đọc danh sách học sinh của lớp và ghép với kết quả để hiện trạng thái đã nộp và điểm. |
+
+Chạy thử bằng lời. Học sinh bấm **Nộp bài**, backend ghi kết quả vào `submissions`. Giáo viên tải lại trang kết quả, backend đọc lại dữ liệu đã lưu. Khi đã thống nhất luồng này, có thể chọn phần nộp bài để đi sâu.
 
 ## Bước 3: Design Deep Dive (10–25 phút)
 **Mục tiêu:** Đây là phần phân loại trình độ Junior vs Mid/Senior. Tập trung giải quyết **2–3 điểm khó nhất hoặc nút thắt cổ chai** của riêng bài toán đó (thay vì nói dàn trải những thứ cơ bản như login!).
@@ -37,11 +58,26 @@ flowchart LR
   - *News Feed:* Xử lý **Celebrity Problem** bằng Hybrid Fan-out.
 - **Quy tắc vàng khi Deep Dive:** Đừng chỉ gọi tên công nghệ (*"Em dùng Kafka", "Em dùng Cassandra"*). Luôn trình bày theo mẫu: **Vấn đề → 2 Phương án (A vs B) → Chọn A vì lý do gì → Trade-off (mất gì) & Cách giảm thiểu**.
 
+### Ví dụ app học tập — Nộp lại khi Wi-Fi chập chờn
+
+Học sinh bấm **Nộp bài**. Backend đã lưu điểm, nhưng app mất kết nối trước khi nhận phản hồi nên gửi lại. Làm sao để trang kết quả vẫn chỉ có **một bản ghi cho lượt chơi đó**?
+
+- **Phương án A.** Mỗi request nộp bài tạo một bản ghi. Cách này đơn giản, nhưng hai lần gửi của cùng lượt chơi có thể tạo hai kết quả.
+- **Phương án B.** App giữ một `attempt_id` cho mỗi lượt chơi và gửi lại cùng mã khi thử lại. Database chỉ cho lưu một kết quả cho cùng bài được giao, học sinh và `attempt_id`. Nếu lượt chơi đã có kết quả, backend trả lại điểm đã lưu.
+
+Chọn **B** để tránh ghi trùng khi app gửi lại, kể cả khi hai request đến gần như cùng lúc. Đổi lại, app phải giữ mã lượt chơi đến khi nộp xong và backend phải xử lý trường hợp kết quả đã tồn tại. Học sinh bắt đầu **một lượt chơi mới** thì dùng một mã mới.
+
 ## Bước 4: Wrap-up & Tổng kết (3–5 phút)
 **Mục tiêu:** Tự chủ động đánh giá lại thiết kế của chính mình thay vì đợi bị bắt lỗi.
 - **Chỉ ra Bottleneck còn sót & Cách xử lý nếu Scale tiếp 10x:** Ví dụ hiện tại DB Primary chưa shard, nếu traffic ghi tăng gấp 10 lần thì sẽ shard theo `user_id`.
 - **Xử lý lỗi (Failure Modes):** Nếu 1 server chết, 1 Datacenter mất điện, hoặc Cache sập thì hệ thống xuống cấp êm dịu (Graceful Degradation) như thế nào?
 - **Observability (Vận hành thực tế):** Theo dõi những metric nào (`p99` latency, error rate `5xx`, cache hit ratio, Kafka consumer lag, DB connection pool) và đặt cảnh báo (Alerting) ra sao.
+
+### Ví dụ app học tập — Xem lại sự cố, cách đo và giới hạn
+
+- **Một backend ngừng lúc cả trường đang chơi.** Theo ví dụ dự phòng `N+1` ở Bài 5, chạy 4 instance để khi mất 1 vẫn còn 3. Với giả định mỗi instance chịu được 200 request/giây, ba instance còn lại có công suất ước tính **600 request/giây** nếu bộ cân bằng tải chuyển request sang các instance còn chạy và database chung theo kịp.
+- **Nhiều lớp nộp bài cùng lúc.** Database có thể trở thành nút thắt dù backend còn công suất. Theo dõi `p99` của API nộp bài, tỷ lệ nộp lỗi và thời gian ghi database để biết chậm ở đâu.
+- **Tải tăng gấp 10.** Kiểm thử lại cả luồng nộp bài và luồng giáo viên xem kết quả để tìm phần chạm giới hạn trước. Nếu phần tổng hợp thống kê làm trang kết quả tải chậm, có thể tính trước số liệu tổng hợp và chấp nhận chúng cập nhật trễ một chút. Điểm từng lần nộp vẫn có thể đọc từ kết quả đã lưu để đáp ứng yêu cầu ở bước 1.
 
 ## Bảng tóm tắt nhanh
 
