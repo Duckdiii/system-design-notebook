@@ -51,7 +51,7 @@ Khi chỉ cần biết quy mô lưu trữ, **khoảng 1 GB** là đủ để ư�
 
 ## 5.3. Số liệu độ trễ kinh điển & Ý nghĩa kiến trúc
 
-*(Từ bài chia sẻ kinh điển của Jeff Dean — Google; giúp bạn biết cái gì nhanh, cái gì chậm)*:
+Các số dưới đây là **mốc gần đúng để so sánh các chặng xử lý**, từ truy cập bộ nhớ đến gọi qua mạng. Độ trễ thực tế phụ thuộc vào phần cứng, lượng dữ liệu và đường truyền. [Jeff Dean – Numbers Everyone Should Know](https://pt.slideshare.net/slideshow/dean-keynoteladis2009jeffdean/6010344)
 
 ![Latency Numbers You Should Know](../images/latency-numbers.jpg)
 *Nguồn: [ByteByteGoHq/system-design-101](https://github.com/ByteByteGoHq/system-design-101) (CC BY-NC-ND 4.0)*
@@ -65,10 +65,30 @@ Khi chỉ cần biết quy mô lưu trữ, **khoảng 1 GB** là đủ để ư�
 - **Gửi packet trong cùng Data Center (1 round-trip):** `~0.5 ms`
 - **Mạng liên lục địa (Mỹ ↔ Châu Âu / Châu Á):** `~100–150 ms`
 
-**3 bài học rút ra từ bảng số liệu trên:**
-1. **RAM nhanh hơn đĩa cứng hàng trăm đến hàng trăm nghìn lần** → Dữ liệu nóng phải đưa lên **Redis Cache**; thuật toán DB phải ưu tiên ghi tuần tự (**WAL / LSM-Tree**) hoặc giữ B-Tree index vừa RAM!
-2. **Tránh N+1 Network Call trong vòng lặp:** Một lời gọi mạng nội bộ mất `0.5ms`, nếu bạn viết vòng lặp gọi DB `1,000` lần cho 1 request thì riêng tiền mạng đã mất `500ms`! Hãy gộp thành 1 câu `WHERE id IN (...)` hoặc Pipeline!
-3. **Mạng liên lục địa rất chậm (`~150ms`)** → Bắt buộc đặt **CDN** cho static assets và **Multi-region** nếu phục vụ toàn cầu.
+Giả sử học sinh mở **danh sách trò chơi**. Màn hình cần tên trò chơi, tên tác giả và ảnh bìa. Vị trí lưu dữ liệu và số lượt gọi qua mạng đều ảnh hưởng đến thời gian tải.
+
+### 5.3.1. RAM và cache cho dữ liệu đọc thường xuyên
+
+Nếu backend đã lưu danh sách trong **RAM của chính tiến trình**, nó có thể đọc tại chỗ. Nếu phải hỏi database, nó cần thêm một lượt gọi qua mạng, thời gian chạy truy vấn và có thể phải đọc ổ đĩa nếu các trang dữ liệu chưa nằm trong bộ nhớ đệm của database. Đó cũng là lý do database hưởng lợi khi phần chỉ mục hay dùng nằm vừa trong RAM.
+
+Một lần truy cập RAM trong bảng mất khoảng **100 ns** (`0,0001 ms`), còn một lượt mạng khứ hồi trong cùng trung tâm dữ liệu khoảng **0,5 ms**. Đây là số đo của từng thao tác. Nếu backend dùng **Redis trên máy khác**, vẫn có một lượt gọi qua mạng. Cache có thể giúp khi trả được dữ liệu và tránh bước truy vấn database tốn thời gian hơn.
+
+### 5.3.2. N+1 khi tải tên tác giả
+
+Giả sử có **100 trò chơi**. Backend gọi database **1 lần** lấy danh sách, rồi lần lượt gọi thêm **1 lần cho mỗi trò chơi** để lấy tên tác giả. Đó là **N+1**, với `N = 100`, tổng cộng **101 lượt gọi nối tiếp**.
+
+| Cách lấy dữ liệu | Số lượt gọi nối tiếp | Thời gian riêng cho các lượt mạng, giả sử 0,5 ms/lượt |
+| --- | ---: | ---: |
+| Lấy danh sách rồi truy vấn tác giả trong vòng lặp | 101 | `101 × 0,5 = 50,5 ms` |
+| Lấy danh sách rồi gộp các mã tác giả vào một truy vấn `WHERE id IN (...)` | 2 | `2 × 0,5 = 1 ms` |
+
+Hai số trong bảng chỉ tính phần mạng. Tổng thời gian phản hồi còn phụ thuộc vào thời gian database chạy truy vấn, lượng dữ liệu trả về và các bước xử lý khác. Nếu phải giữ các truy vấn riêng và driver có hỗ trợ, *pipelining* có thể giảm số lượt phải chờ phản hồi trước khi gửi truy vấn tiếp theo.
+
+### 5.3.3. CDN cho ảnh bìa
+
+Giả sử học sinh ở Việt Nam và ảnh bìa gốc nằm trên máy chủ ở xa. Nếu ảnh đã có trong **cache của CDN gần học sinh**, app có thể tải ảnh từ đó và tránh lượt đi đến máy chủ gốc cho lần tải này. Nếu CDN chưa có ảnh trong cache, CDN có thể phải lấy ảnh từ máy chủ gốc trước khi phục vụ.
+
+Ảnh bìa và API danh sách là các request riêng. CDN có thể rút ngắn đường đi của ảnh, trong khi API vẫn phải chờ nếu backend gọi database ở khu vực xa. Khi đo thực tế, xem riêng thời gian tải ảnh, số lượt gọi database và thời lượng từng chặng của API để biết phần nào làm màn hình tải chậm.
 
 ---
 
