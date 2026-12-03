@@ -84,6 +84,41 @@ Giả sử có **100 trò chơi**. Backend gọi database **1 lần** lấy danh
 
 Hai số trong bảng chỉ tính phần mạng. Tổng thời gian phản hồi còn phụ thuộc vào thời gian database chạy truy vấn, lượng dữ liệu trả về và các bước xử lý khác. Nếu phải giữ các truy vấn riêng và driver có hỗ trợ, *pipelining* có thể giảm số lượt phải chờ phản hồi trước khi gửi truy vấn tiếp theo.
 
+**Ví dụ SQL với ba trò chơi.** Giả sử có hai bảng `games(id, title, author_id)` và `authors(id, name)`. Cả hai cách đều bắt đầu bằng một lượt gọi để lấy danh sách trò chơi.
+
+```sql
+SELECT id, title, author_id
+FROM games
+ORDER BY id;
+```
+
+Giả sử ba hàng trả về có `author_id` lần lượt là `7`, `9`, `7`. Trò đầu và trò cuối có cùng tác giả.
+
+**Cách 1. Truy vấn tác giả trong vòng lặp.** Backend duyệt từng trò chơi và gửi riêng từng câu `SELECT` dưới đây.
+
+```sql
+-- Trò chơi thứ nhất
+SELECT id, name FROM authors WHERE id = 7;
+
+-- Trò chơi thứ hai
+SELECT id, name FROM authors WHERE id = 9;
+
+-- Trò chơi thứ ba
+SELECT id, name FROM authors WHERE id = 7;
+```
+
+Tác giả `7` được truy vấn hai lần. Tính cả lượt lấy danh sách, cách này cần **4 lượt gọi database** (`1 + 3`).
+
+**Cách 2. Gộp các mã tác giả bằng `WHERE id IN (...)`.** Backend gom `[7, 9, 7]`, bỏ mã trùng còn `[7, 9]`, rồi lấy cả hai tác giả trong một lượt gọi.
+
+```sql
+SELECT id, name
+FROM authors
+WHERE id IN (7, 9);
+```
+
+`IN (7, 9)` lấy các tác giả có `id = 7` hoặc `id = 9`. Backend dùng `author_id` của từng trò chơi để tra tên trong kết quả đã lấy. Hai trò có mã `7` dùng chung kết quả. Tính cả lượt lấy danh sách, cách này cần **2 lượt gọi database** (`1 + 1`).
+
 ### 5.3.3. CDN cho ảnh bìa
 
 Giả sử học sinh ở Việt Nam và ảnh bìa gốc nằm trên máy chủ ở xa. Nếu ảnh đã có trong **cache của CDN gần học sinh**, app có thể tải ảnh từ đó và tránh lượt đi đến máy chủ gốc cho lần tải này. Nếu CDN chưa có ảnh trong cache, CDN có thể phải lấy ảnh từ máy chủ gốc trước khi phục vụ.
