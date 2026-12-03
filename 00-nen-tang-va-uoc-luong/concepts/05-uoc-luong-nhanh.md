@@ -181,7 +181,16 @@ Giả sử danh mục có **10.000 trò chơi**, trong đó **2.000 trò phổ b
 
 `Số instance phục vụ = làm tròn lên(tải cao điểm ÷ công suất một instance)`
 
-Giả sử kiểm thử tải cho thấy một instance xử lý được **200 request/giây** mà vẫn đạt mục tiêu độ trễ. Với cao điểm **580 request/giây**, cần `làm tròn lên(580 ÷ 200) = 3 instance` để phục vụ. Nếu muốn mất một instance mà vẫn chịu được tải cao điểm, bố trí **4 instance** theo kiểu dự phòng **N+1**. Ba instance còn lại có tổng công suất ước tính **600 request/giây**, với điều kiện tải được chia đều và database cùng các thành phần dùng chung chịu được tải.
+Một **instance** là một bản backend đang chạy và có thể nhận request. Giả sử kiểm thử tải cho thấy mỗi instance xử lý được **200 request/giây** mà vẫn đạt mục tiêu độ trễ. Với cao điểm **580 request/giây**, cần `làm tròn lên(580 ÷ 200) = 3 instance` để phục vụ.
+
+| Số instance ban đầu | Số instance còn lại khi mất một | Công suất backend còn lại | Chịu được 580 request/giây? |
+| ---: | ---: | ---: | --- |
+| 3 | 2 | `2 × 200 = 400 request/giây` | Không đủ |
+| 4 | 3 | `3 × 200 = 600 request/giây` | Đủ theo giả định |
+
+Đó là **dự phòng N+1**. **N = 3** là số instance tối thiểu cần để phục vụ tải cao điểm. Chạy thêm **1 instance** giúp vẫn còn đủ 3 khi một instance ngừng. Cả bốn có thể phục vụ bình thường. Nếu bộ cân bằng tải chia đều **580 request/giây**, mỗi instance nhận **145 request/giây** khi cả bốn còn chạy và khoảng **193 request/giây** khi chỉ còn ba. Cả hai đều dưới mức **200 request/giây mỗi instance**.
+
+**Điều kiện về database chung.** Sau khi một instance ngừng, lượng request đến app vẫn có thể là **580 request/giây**. Các instance còn lại vẫn gửi truy vấn đến cùng database. Nếu database bị quá tải, backend sẽ phải chờ truy vấn dù còn đủ công suất xử lý ở tầng backend. Mức **600 request/giây** là công suất backend ước tính khi tải được chia đều và database cùng các thành phần dùng chung theo kịp tải.
 
 **Bẫy khi chia.** Cả tải cao điểm và công suất mỗi instance phải dùng cùng đơn vị và cùng loại lưu lượng. Làm tròn lên số instance cần phục vụ trước, rồi cộng số instance dự phòng theo số sự cố muốn chịu được.
 
