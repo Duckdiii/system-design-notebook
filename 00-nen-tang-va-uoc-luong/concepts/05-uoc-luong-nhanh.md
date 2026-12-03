@@ -28,13 +28,24 @@ Cả hai kết quả đều cho thấy tải cao điểm ở mức **vài trăm 
 
 ## 5.2. Bảng quy đổi lũy thừa của 2 (Powers of 2)
 
-| Lũy thừa | Giá trị gần đúng | Tên gọi | Viết tắt | Ví dụ thực tế |
-| :--- | :--- | :--- | :--- | :--- |
-| $2^{10}$ | ~1 nghìn ($1,024$) | 1 Kilobyte | **1 KB** | 1 bản ghi user/order JSON |
-| $2^{20}$ | ~1 triệu ($10^6$) | 1 Megabyte | **1 MB** | 1 ảnh sản phẩm chất lượng cao |
-| $2^{30}$ | ~1 tỷ ($10^9$) | 1 Gigabyte | **1 GB** | 1 bộ phim HD ngắn / 1M bản ghi user |
-| $2^{40}$ | ~1 nghìn tỷ ($10^{12}$) | 1 Terabyte | **1 TB** | Dung lượng 1 ổ cứng server vừa |
-| $2^{50}$ | ~1 triệu tỷ ($10^{15}$) | 1 Petabyte | **1 PB** | Kho video/ảnh khổng lồ của YouTube/Google Drive |
+**Mốc để tính nhẩm là `2¹⁰ = 1.024 ≈ 1.000`.** Mỗi khi tăng số mũ thêm 10, giá trị được nhân với 1.024, tức khoảng 1.000 lần. Vì vậy, `2²⁰ = 2¹⁰ × 2¹⁰` là khoảng 1 triệu, còn `2³⁰ = 2²⁰ × 2¹⁰` là khoảng 1 tỷ.
+
+| Đơn vị nhị phân (lũy thừa của 2) | Đơn vị thập phân (lũy thừa của 10) | Ví dụ về quy mô |
+| --- | --- | --- |
+| **1 KiB** = `2¹⁰` byte = 1.024 byte | **1 kB** = `10³` byte = 1.000 byte | Một bản ghi người dùng hoặc đơn hàng dạng JSON |
+| **1 MiB** = `2²⁰` byte = 1.048.576 byte | **1 MB** = `10⁶` byte = 1 triệu byte | Một ảnh sản phẩm chất lượng cao |
+| **1 GiB** = `2³⁰` byte = 1.073.741.824 byte | **1 GB** = `10⁹` byte = 1 tỷ byte | Một video HD ngắn hoặc khoảng 1 triệu bản ghi nhỏ |
+| **1 TiB** = `2⁴⁰` byte | **1 TB** = `10¹²` byte = 1 nghìn tỷ byte | Dung lượng một ổ cứng máy chủ |
+| **1 PiB** = `2⁵⁰` byte | **1 PB** = `10¹⁵` byte = 1 triệu tỷ byte | Kho ảnh hoặc video của một dịch vụ lớn |
+
+Ký hiệu thập phân chuẩn của kilobyte là **kB**. Bạn cũng có thể gặp cách viết **KB** trong giao diện hoặc tài liệu. Khi cần tính chính xác, hãy kiểm tra số byte mà công cụ dùng. Các ký hiệu **KiB**, **MiB** và **GiB** chỉ đơn vị nhị phân. [NIST – Tiền tố nhị phân](https://physics.nist.gov/cuu/Units/binary.html)
+
+**Ví dụ lưu 1 triệu bản ghi trò chơi.** Giả sử mỗi bản ghi chiếm **1 KiB**.
+
+- **Tính nhẩm.** `1.000.000 × 1.000 ≈ 1 tỷ byte`, tức khoảng **1 GB**.
+- **Tính theo số byte.** `1.000.000 × 1.024 = 1.024.000.000 byte`, tức **1,024 GB**.
+
+Khi chỉ cần biết quy mô lưu trữ, **khoảng 1 GB** là đủ để ước lượng. Nếu ổ đĩa còn trống đúng **1 GB**, riêng dữ liệu bản ghi đã lớn hơn dung lượng còn trống.
 
 ---
 
