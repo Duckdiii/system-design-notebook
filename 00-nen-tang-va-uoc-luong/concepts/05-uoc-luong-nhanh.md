@@ -129,26 +129,60 @@ Giả sử học sinh ở Việt Nam và ảnh bìa gốc nằm trên máy chủ
 
 ## 5.4. Bộ 6 công thức vàng & Lưu ý bẫy đơn vị
 
-**Làm tròn thời gian:**
-- $1\text{ ngày} = 86,400\text{ s} \approx \mathbf{10^5\text{ s}}$
-- $1\text{ tháng} \approx 30 \times 10^5 = \mathbf{3 \times 10^6\text{ s}}$ (chính xác `~2.59M`)
-- $1\text{ năm} \approx 365 \times 10^5 \approx \mathbf{3.15 \times 10^7\text{ s}}$
+**Quy đổi thời gian**
 
-**6 công thức chuẩn:**
-1. **Average QPS:**
-   $$\text{Avg QPS} = \frac{\text{DAU} \times \text{Số request trung bình / user / ngày}}{10^5 \text{ (hoặc } 86,400\text{)}}$$
-2. **Peak QPS:**
-   $$\text{Peak QPS} \approx \text{Avg QPS} \times (2 \text{ đến } 3)$$
-   *(Nếu đề có tính chất đột biến mạnh như Flash Sale 11.11 TechStore hoặc tin nóng Breaking News, chọn hệ số peak **5x–10x**).*
-3. **Storage:**
-   $$\text{Storage} = \text{Số bản ghi mới/ngày} \times \text{Kích thước 1 bản ghi} \times 365 \times \text{Số năm}$$
-   *(Đừng quên nhân thêm hệ số Replication $\times 3$ nếu muốn tính tổng dung lượng ổ đĩa thực tế trên cụm 1 Primary + 2 Replica!)*
-4. **Bandwidth (Băng thông):**
-   $$\text{Bandwidth (MB/s)} = \text{QPS} \times \text{Kích thước payload trung bình (MB)}$$
-   *(**Cảnh báo bẫy đơn vị:** Dung lượng file đo bằng **Byte (MB/s)**, còn tốc độ đường mạng nhà mạng/Cloud đo bằng **bit (Mbps)** → luôn nhớ **$1\text{ MB/s} = 8\text{ Mbps}$**!)*
-5. **Cache Size (Quy tắc 80/20):**
-   Trong đa số hệ thống đọc nhiều, **20% dữ liệu nóng chiếm 80% lượng truy cập** → ước lượng RAM Cache bằng `20% × Tổng dữ liệu truy cập trong ngày` (hoặc `20% × Hot Catalog`).
-6. **Số lượng Server:**
-   $$\text{Số server} = \left\lceil \frac{\text{Peak QPS}}{\text{Throughput 1 instance}} \right\rceil + \text{Dự phòng HA (N+1 hoặc N+2)}$$
+- **1 ngày** có `24 × 60 × 60 = 86.400 giây`. Có thể nhẩm thành **100.000 giây** khi chỉ cần ước lượng nhanh.
+- **30 ngày** có `30 × 86.400 = 2.592.000 giây`, khoảng **2,59 triệu giây**.
+- **1 năm 365 ngày** có `365 × 86.400 = 31.536.000 giây`, khoảng **31,5 triệu giây**. Mốc này dùng 86.400 giây/ngày. Nếu dùng số nhẩm 100.000 giây/ngày thì phép nhân cho 36,5 triệu giây.
+
+Các ví dụ sau dùng cùng một app học tập. Học sinh xem danh sách trò chơi, vào chơi và lưu kết quả. Số liệu và công suất trong ví dụ đều là giả định. Các đơn vị dung lượng `kB`, `MB` và `GB` dùng hệ thập phân như mục 5.2.
+
+### 5.4.1. Average QPS — Trung bình app nhận bao nhiêu request mỗi giây?
+
+`Tải trung bình = (DAU × số request trung bình mỗi người mỗi ngày) ÷ số giây trong ngày`
+
+App có **1 triệu người dùng hoạt động mỗi ngày** (`DAU`), mỗi người gửi trung bình **10 request/ngày**. Tổng là **10 triệu request/ngày**, tương đương `10.000.000 ÷ 86.400 ≈ 116 request/giây` tính trên cả ngày. Nếu dùng số nhẩm 100.000 giây thì ra khoảng **100 request/giây**.
+
+**Bẫy đơn vị.** Ví dụ đang đếm request đến API nên dùng **request/giây (RPS)**. Một request tải danh sách có thể tạo nhiều truy vấn SQL như mục 5.3.2, nên số truy vấn database mỗi giây có thể khác.
+
+### 5.4.2. Peak QPS — Lúc đông nhất app cần chịu bao nhiêu request?
+
+`Tải cao điểm ước tính = tải trung bình × hệ số cao điểm`
+
+Giả sử nhiều lớp cùng vào chơi lúc 8 giờ sáng và tải cao điểm gấp **5 lần** trung bình. Khi đó `116 × 5 ≈ 580 request/giây`.
+
+**Bẫy khi chọn hệ số.** Các mốc `2–3×` hoặc `5–10×` chỉ là giả định ban đầu. Khi có số liệu, hãy xem tải theo từng giây hoặc từng phút vào giờ cao điểm. Trung bình cả ngày có thể che mất những khoảng rất đông.
+
+### 5.4.3. Storage — Lưu kết quả chơi một năm tốn bao nhiêu chỗ?
+
+`Dung lượng dữ liệu = bản ghi mới/ngày × kích thước mỗi bản ghi × số ngày lưu`
+
+Mỗi ngày app lưu **100.000 kết quả**, mỗi kết quả **2 kB**. Giữ dữ liệu trong **365 ngày** thì cần `100.000 × 2 kB × 365 = 73 GB` cho một bản sao. Nếu có **1 primary và 2 replica** lưu cùng dữ liệu, tổng cộng khoảng `73 × 3 = 219 GB` cho ba bản sao.
+
+**Bẫy khi đếm.** Dùng số bản ghi **mới** mỗi ngày. Một request đọc danh sách có thể không tạo bản ghi kết quả nào. Khi tính dung lượng ổ đĩa thực tế, còn cần tính chỉ mục, log và khoảng trống vận hành.
+
+### 5.4.4. Bandwidth — Mỗi giây API gửi bao nhiêu dữ liệu?
+
+`Băng thông gửi ra = số phản hồi/giây × kích thước trung bình mỗi phản hồi`
+
+Giả sử ở cao điểm API gửi **580 phản hồi/giây**, trung bình **20 kB/phản hồi**. Nhân hai số rồi đổi đơn vị được `11.600 kB/s = 11,6 MB/s = 92,8 Mbps`.
+
+**Bẫy đơn vị.** **B** là byte, **b** là bit. `1 MB/s = 8 Mbps`. Ví dụ chỉ tính phần dữ liệu trong phản hồi API. Nếu tính băng thông cho ảnh bìa, dùng số lượt tải ảnh và kích thước ảnh riêng.
+
+### 5.4.5. Cache Size — Cần bao nhiêu RAM cho các trò chơi được mở nhiều?
+
+`Dung lượng dữ liệu cache ≈ số mục khác nhau cần lưu × kích thước trung bình mỗi mục`
+
+Giả sử danh mục có **10.000 trò chơi**, trong đó **2.000 trò phổ biến nhất** chiếm khoảng **80% lượt mở chi tiết**. Nếu mỗi mục cache chiếm trung bình **20 kB**, phần dữ liệu cache cần khoảng `2.000 × 20 kB = 40 MB`.
+
+**Bẫy khi đếm.** Một trò được mở 1.000 lần vẫn chỉ chiếm một mục cache trong ví dụ này. Quy tắc **80/20** giúp chọn giả định ban đầu. Nếu số liệu cho thấy cần 4.000 trò để bao phủ lượng truy cập mong muốn, hãy tính theo 4.000 mục. Cache thực tế còn có chi phí quản lý các mục.
+
+### 5.4.6. Số server — Cần bao nhiêu instance backend?
+
+`Số instance phục vụ = làm tròn lên(tải cao điểm ÷ công suất một instance)`
+
+Giả sử kiểm thử tải cho thấy một instance xử lý được **200 request/giây** mà vẫn đạt mục tiêu độ trễ. Với cao điểm **580 request/giây**, cần `làm tròn lên(580 ÷ 200) = 3 instance` để phục vụ. Nếu muốn mất một instance mà vẫn chịu được tải cao điểm, bố trí **4 instance** theo kiểu dự phòng **N+1**. Ba instance còn lại có tổng công suất ước tính **600 request/giây**, với điều kiện tải được chia đều và database cùng các thành phần dùng chung chịu được tải.
+
+**Bẫy khi chia.** Cả tải cao điểm và công suất mỗi instance phải dùng cùng đơn vị và cùng loại lưu lượng. Làm tròn lên số instance cần phục vụ trước, rồi cộng số instance dự phòng theo số sự cố muốn chịu được.
 
 > **Mẹo kiểm tra tự nhiên:** Sau khi tính xong, luôn dừng lại tự hỏi 3 câu: *Con số Storage này 1 DB gánh nổi không? Read QPS cao gấp bao nhiêu lần Write QPS để quyết định cần Cache/Replica không? Bandwidth lớn thế có cần CDN không?* (Xem bài giải mẫu chi tiết từng bước cho **TechStore 1M user** ở [Lab 0.1](../02-thuc-hanh-techstore.md)).
